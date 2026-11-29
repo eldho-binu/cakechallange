@@ -608,17 +608,19 @@ a:hover {
   -webkit-overflow-scrolling: touch;
   padding: 2rem 1rem;
 }
+
 .modal-overlay.active {
   display: flex;
   align-items: flex-start;
   justify-content: center;
 }
+
 .modal-card {
   background: #FFFFFF;
   border-radius: var(--radius-md);
   width: 100%;
   max-width: 580px;
-  box-shadow: 0 12px 35px rgba(0,0,0,0.25);
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.25);
   margin: auto 0;
   max-height: calc(100vh - 4rem);
   max-height: calc(100dvh - 4rem);
@@ -649,12 +651,14 @@ a:hover {
   color: var(--text-muted);
   cursor: pointer;
 }
+
 .modal-body {
   padding: 1.5rem;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   flex: 1 1 auto;
 }
+
 .modal-footer {
   padding: 1.1rem 1.5rem;
   background: #F8F9FA;
@@ -670,6 +674,7 @@ a:hover {
   margin-top: 0.65rem;
   display: none;
 }
+
 .location-other-box.active {
   display: block;
 }
