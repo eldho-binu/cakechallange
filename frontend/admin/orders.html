@@ -135,6 +135,16 @@
               <input type="date" id="filter-date-to" class="form-control" onchange="loadAdminOrders()">
             </div>
 
+            <div>
+              <label class="form-label" style="font-size: 0.8rem;">Delivery Date</label>
+              <select id="filter-delivery" class="form-control" onchange="loadAdminOrders()">
+                <option value="all">All Delivery Dates</option>
+                <option value="dec 13">Dec 13 (Batch 1)</option>
+                <option value="dec 20">Dec 20 (Batch 2)</option>
+                <option value="custom">Custom Date / Other</option>
+              </select>
+            </div>
+
           </div>
         </div>
 
@@ -276,6 +286,8 @@
       document.getElementById("filter-verification").value = "all";
       document.getElementById("filter-date-from").value = "";
       document.getElementById("filter-date-to").value = "";
+      const delivEl = document.getElementById("filter-delivery");
+      if (delivEl) delivEl.value = "all";
       loadAdminOrders();
     }
 
@@ -309,6 +321,7 @@
         verification_status: document.getElementById("filter-verification").value,
         date_from: document.getElementById("filter-date-from").value,
         date_to: document.getElementById("filter-date-to").value,
+        delivery_date: document.getElementById("filter-delivery") ? document.getElementById("filter-delivery").value : "all",
         archived: showingArchived ? "true" : "false"
       };
 
@@ -341,7 +354,10 @@
                 <small style="color: var(--text-muted);">${o.customer_phone || ''}</small>
               </td>
               <td>${o.member_name || '-'}</td>
-              <td><span style="font-size: 0.85rem;">${o.customer_location || '-'}</span></td>
+              <td>
+                <span style="font-size: 0.85rem;">${o.customer_location || '-'}</span><br>
+                <small style="color: var(--forest-primary); font-weight: 600;">📅 ${o['Delivery or Collection Details'] || 'Not set'}</small>
+              </td>
               <td>${UI.formatDate(o['Order Date'])}</td>
               <td><span style="font-size: 0.82rem; color: var(--text-muted);">${o.items_summary || '-'}</span></td>
               <td><strong>${UI.formatINR(o['Total Amount'])}</strong></td>

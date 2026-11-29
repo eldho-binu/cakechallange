@@ -26,6 +26,7 @@ from services.payment_service import (
 )
 from services.email_service import send_member_request_notification
 from services.excel_service import generate_member_excel, generate_admin_master_workbook
+from services.time_utils import now_ist_str, today_ist_str, time_ist_str
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("api")
@@ -59,7 +60,7 @@ def system_status():
         "app_name": "Christmas Cake Challenge Order Management System",
         "organization": "Church Youth Group, Pancode",
         "status": status,
-        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        "timestamp": now_ist_str()
     })
 
 
@@ -137,7 +138,7 @@ def submit_member_request():
             "error": "A pending request with this phone number already exists. The administrator will contact you soon."
         }), 409
 
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    now_str = now_ist_str()
     req_id = f"REQ-{uuid.uuid4().hex[:8].upper()}"
 
     req_record = {
@@ -218,7 +219,7 @@ def update_request_status(req_id):
     if new_status not in valid_statuses:
         return jsonify({"success": False, "error": f"Invalid status. Choose from: {valid_statuses}"}), 400
 
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    now_str = now_ist_str()
     update_dict = {
         "Request Status": new_status,
         "Admin Notes": admin_notes
@@ -269,7 +270,7 @@ def approve_member_request(req_id):
                 "error": f"A member named '{applicant_name}' already exists. Please assign a different unique name."
             }), 409
 
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    now_str = now_ist_str()
     member_id = f"MEM-{uuid.uuid4().hex[:8].upper()}"
     code_hash = hash_code_or_password(member_code)
 
@@ -387,7 +388,7 @@ def create_member():
     if existing:
         return jsonify({"success": False, "error": f"Member with name '{name}' already exists."}), 409
 
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    now_str = now_ist_str()
     member_id = f"MEM-{uuid.uuid4().hex[:8].upper()}"
     code_hash = hash_code_or_password(code)
 
@@ -558,7 +559,7 @@ def create_cake():
     if not weights or not prices:
         return jsonify({"success": False, "error": "At least one weight and price pair is required."}), 400
 
-    now_str = datetime.now().strftime("%Y-%m-%d")
+    now_str = today_ist_str()
     cake_id = f"CAKE-{uuid.uuid4().hex[:6].upper()}"
 
     cake_record = {
@@ -591,7 +592,7 @@ def update_cake(cid):
     if not cake:
         return jsonify({"success": False, "error": "Cake variety not found."}), 404
 
-    now_str = datetime.now().strftime("%Y-%m-%d")
+    now_str = today_ist_str()
     updates = {"Last Updated": now_str}
     if "name" in data and data["name"].strip():
         updates["Cake Name"] = data["name"].strip()
@@ -949,7 +950,7 @@ def update_customer(cid):
     if not cust:
         return jsonify({"success": False, "error": "Customer not found."}), 404
 
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    now_str = now_ist_str()
     updates = {"Updated Date": now_str}
     if "name" in data and data["name"].strip():
         updates["Customer Name"] = data["name"].strip()
@@ -1049,6 +1050,7 @@ def get_my_orders():
     ver_status = request.args.get("verification_status", "").strip().lower()
     date_from = request.args.get("date_from", "").strip()
     date_to = request.args.get("date_to", "").strip()
+    delivery_filter = request.args.get("delivery_date", "").strip().lower()
 
     all_orders = sheets_service.get_all_records("Orders")
     all_customers = sheets_service.get_all_records("Customers")
@@ -1081,6 +1083,18 @@ def get_my_orders():
             continue
         if date_to and ord_date > date_to:
             continue
+
+        if delivery_filter and delivery_filter != "all":
+            deliv_val = str(o.get("Delivery or Collection Details", "")).lower()
+            if delivery_filter == "dec 13":
+                if "dec 13" not in deliv_val and "batch 1" not in deliv_val:
+                    continue
+            elif delivery_filter == "dec 20":
+                if "dec 20" not in deliv_val and "batch 2" not in deliv_val:
+                    continue
+            elif delivery_filter == "custom":
+                if ("dec 13" in deliv_val) or ("dec 20" in deliv_val):
+                    continue
 
         cid = o.get("Customer ID")
         cust = cust_map.get(cid, {})
@@ -1118,6 +1132,7 @@ def list_admin_orders():
     ver_status = request.args.get("verification_status", "").strip().lower()
     date_from = request.args.get("date_from", "").strip()
     date_to = request.args.get("date_to", "").strip()
+    delivery_filter = request.args.get("delivery_date", "").strip().lower()
     archived = request.args.get("archived", "false").lower() == "true"
 
     all_orders = sheets_service.get_all_records("Orders")
@@ -1175,6 +1190,18 @@ def list_admin_orders():
             continue
         if date_to and ord_date > date_to:
             continue
+
+        if delivery_filter and delivery_filter != "all":
+            deliv_val = str(o.get("Delivery or Collection Details", "")).lower()
+            if delivery_filter == "dec 13":
+                if "dec 13" not in deliv_val and "batch 1" not in deliv_val:
+                    continue
+            elif delivery_filter == "dec 20":
+                if "dec 20" not in deliv_val and "batch 2" not in deliv_val:
+                    continue
+            elif delivery_filter == "custom":
+                if ("dec 13" in deliv_val) or ("dec 20" in deliv_val):
+                    continue
 
         if search:
             cname = cust.get("Customer Name", "").lower()
@@ -1272,7 +1299,7 @@ def update_order_status_admin(oid):
     prev_status = order.get("Order Status", "")
     sheets_service.update_row("Orders", "Order ID", oid, {
         "Order Status": new_status,
-        "Updated Date": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        "Updated Date": now_ist_str()
     })
 
     actor = g.current_user.get("name")
@@ -1295,7 +1322,7 @@ def reopen_order(oid):
     if not order:
         return jsonify({"success": False, "error": "Order not found."}), 404
 
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    now_str = now_ist_str()
     sheets_service.update_row("Orders", "Order ID", oid, {
         "Verification Status": "Pending Verification",
         "Updated Date": now_str
@@ -1534,7 +1561,7 @@ def member_summary():
 def export_member_excel():
     user = g.current_user
     excel_stream = generate_member_excel(user.get("sub"), user.get("name"))
-    filename = f"My_Orders_{user.get('name').replace(' ', '_')}_{datetime.now().strftime('%Y%m%d')}.xlsx"
+    filename = f"My_Orders_{user.get('name').replace(' ', '_')}_{now_ist_str('%Y%m%d_%H%M')}.xlsx"
     return send_file(
         excel_stream,
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1640,7 +1667,7 @@ def admin_summary():
 def export_admin_excel():
     admin_name = g.current_user.get("name")
     excel_stream = generate_admin_master_workbook(admin_name)
-    filename = f"Christmas_Cake_Challenge_Master_Report_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx"
+    filename = f"Christmas_Cake_Challenge_Master_Report_{now_ist_str('%Y%m%d_%H%M')}.xlsx"
     return send_file(
         excel_stream,
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1794,7 +1821,7 @@ def create_subadmin():
         "Phone Number": phone,
         "Role": "subadmin",
         "Account Status": "Active",
-        "Date Created": datetime.now().strftime("%Y-%m-%d"),
+        "Date Created": today_ist_str(),
         "Last Login": "",
         "Notes": notes
     }
@@ -1924,7 +1951,7 @@ def update_admin_password():
 
     hashed = hash_code_or_password(new_password)
     existing = sheets_service.find_record("Settings", "Setting Name", "admin_password_hash")
-    now_str = datetime.now().strftime("%Y-%m-%d")
+    now_str = today_ist_str()
 
     if existing:
         sheets_service.update_row("Settings", "Setting Name", "admin_password_hash", {

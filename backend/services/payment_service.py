@@ -3,6 +3,10 @@ import logging
 from datetime import datetime
 from .google_sheets import sheets_service
 from .authentication import log_activity
+try:
+    from .time_utils import now_ist_str, today_ist_str, time_ist_str
+except ImportError:
+    from services.time_utils import now_ist_str, today_ist_str, time_ist_str
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +55,7 @@ def recalculate_order_payments(order_id):
         "Total Amount Paid": f"{total_paid:.2f}",
         "Remaining Amount": f"{remaining_amount:.2f}",
         "Payment Status": payment_status,
-        "Updated Date": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        "Updated Date": now_ist_str()
     }
 
     sheets_service.update_row("Orders", "Order ID", order_id, updated_order_fields)
@@ -80,8 +84,8 @@ def record_payment(order_id, member_id, amount, payment_method, recorded_by, ref
     except (ValueError, TypeError):
         return None, "Invalid payment amount."
 
-    now = datetime.now()
-    p_date = payment_date.strip() if (payment_date and str(payment_date).strip()) else now.strftime("%Y-%m-%d")
+    p_date = payment_date.strip() if (payment_date and str(payment_date).strip()) else today_ist_str()
+    p_time = time_ist_str()
 
     # Duplicate prevention: check recent payments for this order
     all_payments = sheets_service.get_all_records("Payments")
@@ -102,7 +106,7 @@ def record_payment(order_id, member_id, amount, payment_method, recorded_by, ref
         "Member ID": member_id,
         "Payment Amount": f"{amt_float:.2f}",
         "Payment Date": p_date,
-        "Payment Time": now.strftime("%H:%M:%S"),
+        "Payment Time": p_time,
         "Payment Method": payment_method or "Cash",
         "Payment Reference": reference or "",
         "Recorded By": recorded_by,
@@ -162,7 +166,7 @@ def update_payment_details(payment_id, admin_user, amount=None, method=None, pay
         updates["Verification Status"] = verification_status
         if verification_status == "Verified":
             updates["Verified By"] = admin_user
-            updates["Verification Date"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            updates["Verification Date"] = now_ist_str()
 
     if updates:
         sheets_service.update_row("Payments", "Payment ID", payment_id, updates)
@@ -192,7 +196,7 @@ def update_payment_verification(payment_id, new_status, verified_by, admin_notes
     if new_status not in ["Verified", "Rejected", "Pending Verification"]:
         return None, "Invalid verification status."
 
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    now_str = now_ist_str()
     update_data = {
         "Verification Status": new_status,
         "Verified By": verified_by,

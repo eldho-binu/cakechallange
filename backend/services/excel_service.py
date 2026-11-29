@@ -96,8 +96,8 @@ def generate_member_excel(member_id, member_name):
     ws_orders = wb.active
     ws_orders.title = "My Orders"
     headers_orders = [
-        "Order ID", "Customer Name", "Customer Phone", "Location", "Order Date",
-        "Total Amount (₹)", "Amount Paid (₹)", "Remaining (₹)", "Payment Status", "Verification Status"
+        "Order ID", "Customer Name", "Customer Phone", "Location", "Order Date", "Delivery Date",
+        "Total Amount (₹)", "Amount Paid (₹)", "Remaining (₹)", "Payment Status", "Verification Status", "Special Instructions"
     ]
     ws_orders.append(headers_orders)
 
@@ -120,20 +120,22 @@ def generate_member_excel(member_id, member_name):
             c.get("Phone Number", ""),
             c.get("Location", ""),
             o.get("Order Date"),
+            o.get("Delivery or Collection Details", ""),
             tot,
             pd,
             rem,
             o.get("Payment Status"),
-            o.get("Verification Status")
+            o.get("Verification Status"),
+            o.get("Special Instructions", "")
         ])
 
     # Summary row
     sum_row = len(member_orders) + 2
-    ws_orders.append(["TOTAL", "", "", "", "", total_sales, total_paid, total_remaining, "", ""])
+    ws_orders.append(["TOTAL", "", "", "", "", "", total_sales, total_paid, total_remaining, "", "", ""])
     ws_orders.cell(row=sum_row, column=1).font = Font(bold=True)
-    ws_orders.cell(row=sum_row, column=6).font = Font(bold=True)
     ws_orders.cell(row=sum_row, column=7).font = Font(bold=True)
     ws_orders.cell(row=sum_row, column=8).font = Font(bold=True)
+    ws_orders.cell(row=sum_row, column=9).font = Font(bold=True)
 
     apply_header_styles(ws_orders)
     if member_orders:
@@ -195,7 +197,7 @@ def generate_admin_master_workbook(admin_username="Master Administrator"):
     ws1.title = "All Orders"
     h1 = [
         "Order ID", "Customer Name", "Customer Phone", "Member Name", "Location",
-        "Order Date", "Total Amount (₹)", "Amount Paid (₹)", "Remaining (₹)", 
+        "Order Date", "Delivery Date", "Total Amount (₹)", "Amount Paid (₹)", "Remaining (₹)", 
         "Payment Status", "Verification Status", "Special Instructions", "Created Date"
     ]
     ws1.append(h1)
@@ -209,6 +211,7 @@ def generate_admin_master_workbook(admin_username="Master Administrator"):
             m.get("Member Name", "Unknown"),
             c.get("Location", m.get("Location", "")),
             o.get("Order Date"),
+            o.get("Delivery or Collection Details", ""),
             float(o.get("Total Amount", 0) or 0),
             float(o.get("Total Amount Paid", 0) or 0),
             float(o.get("Remaining Amount", 0) or 0),

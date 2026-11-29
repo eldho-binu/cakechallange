@@ -232,10 +232,49 @@
             </div>
           </div>
 
+          <!-- Delivery Date Selection (Dec 13, Dec 20, or Custom) -->
+          <div class="form-group" style="margin-bottom: 1.25rem;">
+            <label class="form-label" style="font-weight: 700; color: var(--green-darkest); margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.4rem;">
+              <span>📅</span> Delivery Date <span class="required">*</span>
+            </label>
+            <div class="delivery-date-grid">
+              <label class="delivery-date-card active" id="edit-card-date-dec13" onclick="selectEditDeliveryDate('Dec 13', this)">
+                <input type="radio" name="edit_delivery_date" value="Dec 13" checked>
+                <div class="date-card-content">
+                  <div class="date-title">🌟 Dec 13</div>
+                  <div class="date-sub">Batch 1 Delivery</div>
+                </div>
+              </label>
+
+              <label class="delivery-date-card" id="edit-card-date-dec20" onclick="selectEditDeliveryDate('Dec 20', this)">
+                <input type="radio" name="edit_delivery_date" value="Dec 20">
+                <div class="date-card-content">
+                  <div class="date-title">🎄 Dec 20</div>
+                  <div class="date-sub">Batch 2 Delivery</div>
+                </div>
+              </label>
+
+              <label class="delivery-date-card" id="edit-card-date-custom" onclick="selectEditDeliveryDate('Custom', this)">
+                <input type="radio" name="edit_delivery_date" value="Custom">
+                <div class="date-card-content">
+                  <div class="date-title">✍️ Custom Date</div>
+                  <div class="date-sub">Other Date</div>
+                </div>
+              </label>
+            </div>
+
+            <!-- Custom Date Field (visible only when 'Custom' selected) -->
+            <div id="edit-custom-delivery-date-box" style="display: none; margin-top: 0.75rem;">
+              <input type="text" id="edit-custom-delivery-date" class="form-control" placeholder="Enter custom delivery date or occasion details">
+            </div>
+          </div>
+
           <!-- Special Delivery Instructions -->
           <div class="form-group" style="margin-bottom: 1.25rem;">
-            <label class="form-label" for="edit-delivery-notes">Delivery / Special Instructions</label>
-            <input type="text" id="edit-delivery-notes" class="form-control" placeholder="e.g. Deliver on Dec 24 evening">
+            <label class="form-label" for="edit-special-instructions" style="font-weight: 600; color: var(--text-main); display: flex; align-items: center; gap: 0.35rem;">
+              <span>📝</span> Additional Information / Special Notes (Optional)
+            </label>
+            <textarea id="edit-special-instructions" class="form-control" rows="2" placeholder="e.g. Call before arrival, landmark, delivery time preference"></textarea>
           </div>
 
           <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid var(--border-subtle); padding-top: 1rem;">
@@ -611,9 +650,10 @@
               ` : '<p style="font-size: 0.9rem; color: var(--text-muted);">No payments recorded yet.</p>'}
             </div>
 
-            ${o['Delivery or Collection Details'] ? `
-              <div style="margin-top: 1rem; background: #FFF9E6; padding: 0.75rem 1rem; border-radius: var(--radius-sm); border-left: 3px solid var(--gold-primary);">
-                <strong>Delivery Notes:</strong> ${o['Delivery or Collection Details']}
+            ${(o['Delivery or Collection Details'] || o['Special Instructions']) ? `
+              <div style="margin-top: 1rem; background: #F6FAF7; padding: 0.85rem 1rem; border-radius: var(--radius-sm); border-left: 3px solid var(--green-primary);">
+                ${o['Delivery or Collection Details'] ? `<div>📅 <strong>Delivery Date:</strong> <span style="font-weight: 700; color: var(--green-darkest);">${o['Delivery or Collection Details']}</span></div>` : ''}
+                ${o['Special Instructions'] ? `<div style="margin-top: 0.35rem;">📝 <strong>Special Notes:</strong> ${o['Special Instructions']}</div>` : ''}
               </div>
             ` : ''}
           `;
@@ -681,7 +721,20 @@
         document.getElementById("edit-cust-name").value = c["Customer Name"] || "";
         document.getElementById("edit-cust-phone").value = c["Phone Number"] || "";
         document.getElementById("edit-cust-address").value = c["Address"] || "";
-        document.getElementById("edit-delivery-notes").value = o["Delivery or Collection Details"] || "";
+        
+        // Delivery Date & Special Instructions
+        const delDetails = o["Delivery or Collection Details"] || "";
+        const specInstr = o["Special Instructions"] || "";
+        document.getElementById("edit-special-instructions").value = specInstr;
+
+        if (delDetails.includes("Dec 20")) {
+          selectEditDeliveryDate("Dec 20", document.getElementById("edit-card-date-dec20"));
+        } else if (delDetails.includes("Dec 13") || !delDetails) {
+          selectEditDeliveryDate("Dec 13", document.getElementById("edit-card-date-dec13"));
+        } else {
+          selectEditDeliveryDate("Custom", document.getElementById("edit-card-date-custom"));
+          document.getElementById("edit-custom-delivery-date").value = delDetails.replace("Custom: ", "").replace("Custom Date: ", "");
+        }
 
         // Location
         const custLoc = c["Location"] || "";
@@ -885,6 +938,22 @@
       document.getElementById("edit-calc-remaining").textContent = UI.formatINR(remaining);
     }
 
+    function selectEditDeliveryDate(val, el) {
+      document.querySelectorAll("#edit-order-form .delivery-date-card").forEach(c => c.classList.remove("active"));
+      if (el) el.classList.add("active");
+      const radio = el ? el.querySelector('input[type="radio"]') : document.querySelector(`input[name="edit_delivery_date"][value="${val}"]`);
+      if (radio) radio.checked = true;
+
+      const customBox = document.getElementById("edit-custom-delivery-date-box");
+      if (val === "Custom") {
+        customBox.style.display = "block";
+        const inp = document.getElementById("edit-custom-delivery-date");
+        if (inp) inp.focus();
+      } else {
+        customBox.style.display = "none";
+      }
+    }
+
     async function handleEditOrderSubmit(e) {
       e.preventDefault();
       const orderId = document.getElementById("edit-order-id").value;
@@ -932,7 +1001,15 @@
         return;
       }
 
-      const deliveryNotes = document.getElementById("edit-delivery-notes").value.trim();
+      const selectedDateRadio = document.querySelector('input[name="edit_delivery_date"]:checked');
+      const selectedDateVal = selectedDateRadio ? selectedDateRadio.value : "Dec 13";
+      let finalDeliveryDetails = selectedDateVal;
+      if (selectedDateVal === "Custom") {
+        const customDateInput = document.getElementById("edit-custom-delivery-date").value.trim();
+        finalDeliveryDetails = customDateInput ? `Custom: ${customDateInput}` : "Custom Date";
+      }
+
+      const specialInstructions = document.getElementById("edit-special-instructions").value.trim();
 
       saveBtn.disabled = true;
       saveBtn.textContent = "Saving...";
@@ -941,7 +1018,8 @@
         const res = await API.put(`/api/orders/${orderId}`, {
           customer: customer,
           items: items,
-          delivery_notes: deliveryNotes
+          delivery_notes: finalDeliveryDetails,
+          special_instructions: specialInstructions
         });
 
         if (res.success) {

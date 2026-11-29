@@ -9,6 +9,10 @@ from flask import request, jsonify, g
 from werkzeug.security import generate_password_hash, check_password_hash
 
 from .google_sheets import sheets_service
+try:
+    from .time_utils import now_ist_str, today_ist_str, time_ist_str
+except ImportError:
+    from services.time_utils import now_ist_str, today_ist_str, time_ist_str
 
 logger = logging.getLogger(__name__)
 
@@ -141,9 +145,8 @@ def require_master_admin():
 
 
 def log_activity(admin_id_or_user, action_type, description, record_id="", prev_val="", new_val=""):
-    """Helper to append an audit log entry to the Activity_Logs sheet."""
+    """Helper to append an audit log entry to the Activity_Logs sheet in Indian Standard Time."""
     try:
-        now = datetime.now()
         log_entry = {
             "Log ID": f"LOG-{uuid.uuid4().hex[:8].upper()}",
             "Admin ID or Username": admin_id_or_user,
@@ -152,8 +155,8 @@ def log_activity(admin_id_or_user, action_type, description, record_id="", prev_
             "Related Record ID": record_id,
             "Previous Value": prev_val,
             "New Value": new_val,
-            "Date": now.strftime("%Y-%m-%d"),
-            "Time": now.strftime("%H:%M:%S")
+            "Date": today_ist_str(),
+            "Time": time_ist_str()
         }
         sheets_service.append_row("Activity_Logs", log_entry)
     except Exception as e:
@@ -188,7 +191,7 @@ def authenticate_admin(email, password, ip_address=""):
                     "Setting Name": "admin_password_hash",
                     "Setting Value": hashed,
                     "Description": "Secure hash of administrator password",
-                    "Updated Date": datetime.now().strftime("%Y-%m-%d")
+                    "Updated Date": today_ist_str()
                 })
 
         if not valid:
@@ -238,8 +241,8 @@ def authenticate_admin(email, password, ip_address=""):
 
         clear_failed_attempts(rate_key)
 
-        # Update Last Login
-        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        # Update Last Login (IST)
+        now_str = now_ist_str()
         sheets_service.update_row(
             "Subadmins",
             "Subadmin ID",
@@ -312,8 +315,8 @@ def authenticate_member(member_name, member_code, ip_address=""):
 
     clear_failed_attempts(rate_key)
 
-    # Update last login
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    # Update last login (IST)
+    now_str = now_ist_str()
     sheets_service.update_row(
         "Members", 
         "Member ID", 

@@ -779,6 +779,57 @@ a:hover {
   border-top: 4px solid var(--gold-primary);
 }
 
+/* Delivery Date Option Cards */
+.delivery-date-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.delivery-date-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  background: #FFFFFF;
+  border: 2px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.delivery-date-card:hover {
+  border-color: var(--green-light);
+  background: var(--green-subtle);
+}
+
+.delivery-date-card.active {
+  border-color: var(--green-primary);
+  background: var(--green-surface);
+  box-shadow: 0 2px 8px rgba(23, 92, 59, 0.12);
+}
+
+.delivery-date-card input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green-primary);
+  margin: 0;
+  cursor: pointer;
+}
+
+.delivery-date-card .date-title {
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--green-darkest);
+}
+
+.delivery-date-card .date-sub {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
 /* Responsive */
 @media (max-width: 768px) {
   body {

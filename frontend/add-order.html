@@ -244,9 +244,49 @@
             </div>
           </div>
 
-          <div class="form-group">
-            <label class="form-label" for="order-delivery-notes">Delivery Instructions / Remarks (Optional)</label>
-            <input type="text" id="order-delivery-notes" class="form-control" placeholder="e.g. Please deliver by Sunday evening, call before arrival">
+          <!-- Delivery Date Selection (Dec 13, Dec 20, or Custom) -->
+          <div class="form-group" style="margin-top: 1.25rem;">
+            <label class="form-label" style="font-size: 1.05rem; font-weight: 700; color: var(--green-darkest); margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.4rem;">
+              <span>📅</span> Choose Delivery Date <span class="required">*</span>
+            </label>
+            <div class="delivery-date-grid">
+              <label class="delivery-date-card active" id="card-date-dec13" onclick="selectDeliveryDate('Dec 13', this)">
+                <input type="radio" name="order_delivery_date" value="Dec 13" checked>
+                <div class="date-card-content">
+                  <div class="date-title">🌟 Dec 13</div>
+                  <div class="date-sub">Batch 1 Delivery</div>
+                </div>
+              </label>
+
+              <label class="delivery-date-card" id="card-date-dec20" onclick="selectDeliveryDate('Dec 20', this)">
+                <input type="radio" name="order_delivery_date" value="Dec 20">
+                <div class="date-card-content">
+                  <div class="date-title">🎄 Dec 20</div>
+                  <div class="date-sub">Batch 2 Delivery</div>
+                </div>
+              </label>
+
+              <label class="delivery-date-card" id="card-date-custom" onclick="selectDeliveryDate('Custom', this)">
+                <input type="radio" name="order_delivery_date" value="Custom">
+                <div class="date-card-content">
+                  <div class="date-title">✍️ Custom Date</div>
+                  <div class="date-sub">Other Date / Details</div>
+                </div>
+              </label>
+            </div>
+
+            <!-- Custom Date Field (visible only when 'Custom' selected) -->
+            <div id="custom-delivery-date-box" style="display: none; margin-top: 0.75rem;">
+              <input type="text" id="order-custom-delivery-date" class="form-control" placeholder="Please enter custom delivery date or occasion details">
+            </div>
+          </div>
+
+          <!-- Additional Delivery Information & Notes -->
+          <div class="form-group" style="margin-top: 1rem;">
+            <label class="form-label" for="order-special-instructions" style="font-weight: 600; color: var(--text-main); display: flex; align-items: center; gap: 0.35rem;">
+              <span>📝</span> Additional Information / Special Notes (Optional)
+            </label>
+            <textarea id="order-special-instructions" class="form-control" rows="2" placeholder="e.g. Call before delivery, delivery time preference, landmark near house, etc."></textarea>
           </div>
 
           <!-- Dynamic Custom Fields if active -->
@@ -570,6 +610,22 @@
     }
 
     // Submit Order
+    function selectDeliveryDate(val, el) {
+      document.querySelectorAll(".delivery-date-card").forEach(c => c.classList.remove("active"));
+      if (el) el.classList.add("active");
+      const radio = el ? el.querySelector('input[type="radio"]') : document.querySelector(`input[name="order_delivery_date"][value="${val}"]`);
+      if (radio) radio.checked = true;
+
+      const customBox = document.getElementById("custom-delivery-date-box");
+      if (val === "Custom") {
+        customBox.style.display = "block";
+        const inp = document.getElementById("order-custom-delivery-date");
+        if (inp) inp.focus();
+      } else {
+        customBox.style.display = "none";
+      }
+    }
+
     async function handleOrderSubmit(e) {
       e.preventDefault();
 
@@ -633,13 +689,24 @@
       saveBtn.disabled = true;
       saveBtn.textContent = "Writing to Google Sheets...";
 
+      const selectedDateRadio = document.querySelector('input[name="order_delivery_date"]:checked');
+      const selectedDateVal = selectedDateRadio ? selectedDateRadio.value : "Dec 13";
+      let finalDeliveryDetails = selectedDateVal;
+      if (selectedDateVal === "Custom") {
+        const customDateInput = document.getElementById("order-custom-delivery-date").value.trim();
+        finalDeliveryDetails = customDateInput ? `Custom: ${customDateInput}` : "Custom Date";
+      }
+
+      const specialInstructions = document.getElementById("order-special-instructions").value.trim();
+
       try {
         const res = await API.post("/api/orders", {
           customer,
           items,
           payment,
           custom_fields: customFields,
-          delivery_notes: document.getElementById("order-delivery-notes").value.trim()
+          delivery_notes: finalDeliveryDetails,
+          special_instructions: specialInstructions
         });
 
         if (res.success && res.data) {

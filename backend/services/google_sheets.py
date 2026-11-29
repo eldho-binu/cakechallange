@@ -8,6 +8,11 @@ import logging
 import threading
 from datetime import datetime
 
+try:
+    from .time_utils import now_ist_str, today_ist_str, time_ist_str
+except ImportError:
+    from services.time_utils import now_ist_str, today_ist_str, time_ist_str
+
 # Set global socket timeout to prevent hung Google API calls
 socket.setdefaulttimeout(25)
 
@@ -75,22 +80,22 @@ DEFAULT_SEEDS = {
     "Subadmins": [
         [
             "SUB-001", "Subadmin 1", "subadmin1@pancode.org", 
-            "pbkdf2:sha256:100000$9zKO77OKd37JoBIx$38e3ee180d9f93286943e4f5a53d650813ab883badd28abddca6b2c09d8cd420",
+            "pbkdf2:sha256:100000$yeYghMrgKecEbLiK$c8bf85fd55888df84af652a5628ab10f34227207926557b631f2e13391faa392",
             "", "subadmin", "Active", datetime.now().strftime("%Y-%m-%d"), "", "Subadmin Slot 1"
         ],
         [
             "SUB-002", "Subadmin 2", "subadmin2@pancode.org", 
-            "pbkdf2:sha256:100000$9zKO77OKd37JoBIx$38e3ee180d9f93286943e4f5a53d650813ab883badd28abddca6b2c09d8cd420",
+            "pbkdf2:sha256:100000$yeYghMrgKecEbLiK$c8bf85fd55888df84af652a5628ab10f34227207926557b631f2e13391faa392",
             "", "subadmin", "Active", datetime.now().strftime("%Y-%m-%d"), "", "Subadmin Slot 2"
         ],
         [
             "SUB-003", "Subadmin 3", "subadmin3@pancode.org", 
-            "pbkdf2:sha256:100000$9zKO77OKd37JoBIx$38e3ee180d9f93286943e4f5a53d650813ab883badd28abddca6b2c09d8cd420",
+            "pbkdf2:sha256:100000$yeYghMrgKecEbLiK$c8bf85fd55888df84af652a5628ab10f34227207926557b631f2e13391faa392",
             "", "subadmin", "Active", datetime.now().strftime("%Y-%m-%d"), "", "Subadmin Slot 3"
         ],
         [
             "SUB-004", "Subadmin 4", "subadmin4@pancode.org", 
-            "pbkdf2:sha256:100000$9zKO77OKd37JoBIx$38e3ee180d9f93286943e4f5a53d650813ab883badd28abddca6b2c09d8cd420",
+            "pbkdf2:sha256:100000$yeYghMrgKecEbLiK$c8bf85fd55888df84af652a5628ab10f34227207926557b631f2e13391faa392",
             "", "subadmin", "Active", datetime.now().strftime("%Y-%m-%d"), "", "Subadmin Slot 4"
         ]
     ],
@@ -675,11 +680,11 @@ class GoogleSheetsService:
                         "Subadmin ID": "SUB-001",
                         "Name": "Subadmin 1",
                         "Email": "subadmin1@pancode.org",
-                        "Password Hash": "pbkdf2:sha256:100000$9zKO77OKd37JoBIx$38e3ee180d9f93286943e4f5a53d650813ab883badd28abddca6b2c09d8cd420",
+                        "Password Hash": "pbkdf2:sha256:100000$yeYghMrgKecEbLiK$c8bf85fd55888df84af652a5628ab10f34227207926557b631f2e13391faa392",
                         "Phone Number": "",
                         "Role": "subadmin",
                         "Account Status": "Active",
-                        "Date Created": datetime.now().strftime("%Y-%m-%d"),
+                        "Date Created": today_ist_str(),
                         "Last Login": "",
                         "Notes": "Subadmin Slot 1"
                     },
@@ -687,11 +692,11 @@ class GoogleSheetsService:
                         "Subadmin ID": "SUB-002",
                         "Name": "Subadmin 2",
                         "Email": "subadmin2@pancode.org",
-                        "Password Hash": "pbkdf2:sha256:100000$9zKO77OKd37JoBIx$38e3ee180d9f93286943e4f5a53d650813ab883badd28abddca6b2c09d8cd420",
+                        "Password Hash": "pbkdf2:sha256:100000$yeYghMrgKecEbLiK$c8bf85fd55888df84af652a5628ab10f34227207926557b631f2e13391faa392",
                         "Phone Number": "",
                         "Role": "subadmin",
                         "Account Status": "Active",
-                        "Date Created": datetime.now().strftime("%Y-%m-%d"),
+                        "Date Created": today_ist_str(),
                         "Last Login": "",
                         "Notes": "Subadmin Slot 2"
                     },
@@ -699,11 +704,11 @@ class GoogleSheetsService:
                         "Subadmin ID": "SUB-003",
                         "Name": "Subadmin 3",
                         "Email": "subadmin3@pancode.org",
-                        "Password Hash": "pbkdf2:sha256:100000$9zKO77OKd37JoBIx$38e3ee180d9f93286943e4f5a53d650813ab883badd28abddca6b2c09d8cd420",
+                        "Password Hash": "pbkdf2:sha256:100000$yeYghMrgKecEbLiK$c8bf85fd55888df84af652a5628ab10f34227207926557b631f2e13391faa392",
                         "Phone Number": "",
                         "Role": "subadmin",
                         "Account Status": "Active",
-                        "Date Created": datetime.now().strftime("%Y-%m-%d"),
+                        "Date Created": today_ist_str(),
                         "Last Login": "",
                         "Notes": "Subadmin Slot 3"
                     },
@@ -711,11 +716,11 @@ class GoogleSheetsService:
                         "Subadmin ID": "SUB-004",
                         "Name": "Subadmin 4",
                         "Email": "subadmin4@pancode.org",
-                        "Password Hash": "pbkdf2:sha256:100000$9zKO77OKd37JoBIx$38e3ee180d9f93286943e4f5a53d650813ab883badd28abddca6b2c09d8cd420",
+                        "Password Hash": "pbkdf2:sha256:100000$yeYghMrgKecEbLiK$c8bf85fd55888df84af652a5628ab10f34227207926557b631f2e13391faa392",
                         "Phone Number": "",
                         "Role": "subadmin",
                         "Account Status": "Active",
-                        "Date Created": datetime.now().strftime("%Y-%m-%d"),
+                        "Date Created": today_ist_str(),
                         "Last Login": "",
                         "Notes": "Subadmin Slot 4"
                     }

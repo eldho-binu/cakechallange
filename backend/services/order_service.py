@@ -4,6 +4,10 @@ import logging
 from datetime import datetime
 from .google_sheets import sheets_service
 from .authentication import log_activity
+try:
+    from .time_utils import now_ist_str, today_ist_str, time_ist_str
+except ImportError:
+    from services.time_utils import now_ist_str, today_ist_str, time_ist_str
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +55,7 @@ def find_or_create_customer(name, phone, alt_phone="", address="", location="", 
             matched = cust
             break
 
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    now_str = now_ist_str()
 
     if matched:
         cust_id = matched.get("Customer ID")
@@ -207,10 +211,9 @@ def create_order(member_id, member_name, customer_data, items_data, payment_data
     else:
         pay_status = "Not Paid"
 
-    now = datetime.now()
-    now_str = now.strftime("%Y-%m-%d %H:%M:%S")
-    date_str = now.strftime("%Y-%m-%d")
-    time_str = now.strftime("%H:%M:%S")
+    now_str = now_ist_str()
+    date_str = today_ist_str()
+    time_str = time_ist_str()
     order_id = f"ORD-{uuid.uuid4().hex[:8].upper()}"
 
     # 5. Build order record
@@ -394,7 +397,7 @@ def update_order_full(order_id, user_role, user_id, user_name, customer_data=Non
         if str(order.get("Member ID", "")).strip() != str(user_id).strip():
             return None, "Access denied. You can only edit your own orders."
 
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    now_str = now_ist_str()
 
     # 1. Update customer if data supplied
     cust_id = order.get("Customer ID")

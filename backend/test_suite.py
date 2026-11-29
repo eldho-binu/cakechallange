@@ -346,8 +346,46 @@ def run_tests():
         assert "limit of 4" in res.get_json().get("error", "").lower()
         print("✓ [TEST 26] Strict maximum 4-subadmin limit enforced successfully.")
 
+    # 26. Delivery Date Selection (Dec 13 / Dec 20 / Custom) & Special Instructions Verification
+    edit_deliv_payload = {
+        "delivery_notes": "Dec 13 (Batch 1)",
+        "special_instructions": "Leave at parish office entrance counter",
+        "items": [
+            {
+                "cake_id": plum_cake["cake_id"],
+                "weight": "1 kg",
+                "quantity": 2
+            }
+        ]
+    }
+    res = client.put(f"/api/orders/{order_id}", headers=member_headers, json=edit_deliv_payload)
+    assert res.status_code == 200, f"Order delivery date update failed: {res.get_json()}"
+
+    res = client.get(f"/api/orders/{order_id}", headers=member_headers)
+    assert res.status_code == 200
+    ord_details = res.get_json()["data"]["order"]
+    assert ord_details["Delivery or Collection Details"] == "Dec 13 (Batch 1)"
+    assert ord_details["Special Instructions"] == "Leave at parish office entrance counter"
+    print("✓ [TEST 27] Delivery date (Dec 13 Batch 1) & Special Instructions persistence verified.")
+
+    # 27. Delivery Date Filter & IST Timezone Verification
+    res_dec13 = client.get("/api/admin/orders?delivery_date=dec 13", headers=admin_headers)
+    assert res_dec13.status_code == 200
+    assert any(o["Order ID"] == order_id for o in res_dec13.get_json()["data"])
+
+    res_dec20 = client.get("/api/admin/orders?delivery_date=dec 20", headers=admin_headers)
+    assert res_dec20.status_code == 200
+    assert not any(o["Order ID"] == order_id for o in res_dec20.get_json()["data"])
+
+    # IST timestamp format validation
+    from services.time_utils import now_ist_str, today_ist_str
+    now_ist = now_ist_str()
+    today_ist = today_ist_str()
+    assert ord_details.get("Order Date") == today_ist
+    print("✓ [TEST 28] Delivery Date filtering (Dec 13 vs Dec 20) & IST Timezone validation passed.")
+
     print("======================================================================")
-    print("ALL 26 INTEGRATION TESTS PASSED SUCCESSFULLY!")
+    print("ALL 28 INTEGRATION TESTS PASSED SUCCESSFULLY!")
     print("======================================================================")
 
 if __name__ == "__main__":
