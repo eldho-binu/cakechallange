@@ -19,7 +19,8 @@ from services.authentication import (
     hash_code_or_password, log_activity, MASTER_ADMIN_EMAIL
 )
 from services.order_service import (
-    create_order, get_order_details, get_active_cakes, find_or_create_customer, update_order_full
+    create_order, get_order_details, get_active_cakes, find_or_create_customer, update_order_full,
+    delete_order_permanently, delete_customer_permanently, delete_customer_orders_only
 )
 from services.payment_service import (
     record_payment, update_payment_verification, recalculate_order_payments, update_payment_details
@@ -997,6 +998,52 @@ def archive_customer(cid):
     return jsonify({"success": True, "new_status": new_status})
 
 
+@app.route("/api/admin/customers/<cid>", methods=["DELETE"])
+@require_auth(allowed_roles=["admin"])
+def delete_customer(cid):
+    """Permanently deletes a customer and their associated orders, items, and payments."""
+    delete_orders = request.args.get("delete_orders", "true").lower() == "true"
+    success, res = delete_customer_permanently(cid, delete_orders=delete_orders)
+    if not success:
+        return jsonify({"success": False, "error": res}), 404
+
+    deleted_orders = res.get("deleted_orders_count", 0)
+    cname = res.get("customer", {}).get("Customer Name", cid)
+    log_activity(
+        g.current_user.get("name"),
+        "CUSTOMER_DELETED",
+        f"Permanently deleted Customer {cid} ({cname}) and {deleted_orders} associated order(s).",
+        record_id=cid
+    )
+    return jsonify({
+        "success": True,
+        "message": f"Customer {cid} ({cname}) and {deleted_orders} associated order(s) permanently deleted.",
+        "deleted_orders_count": deleted_orders
+    })
+
+
+@app.route("/api/admin/customers/<cid>/orders", methods=["DELETE"])
+@require_auth(allowed_roles=["admin"])
+def delete_customer_orders(cid):
+    """Permanently deletes all orders for a customer while leaving the customer profile intact."""
+    success, res = delete_customer_orders_only(cid)
+    if not success:
+        return jsonify({"success": False, "error": res}), 404
+
+    deleted_orders = res.get("deleted_orders_count", 0)
+    log_activity(
+        g.current_user.get("name"),
+        "CUSTOMER_ORDERS_DELETED",
+        f"Permanently deleted {deleted_orders} orders for Customer {cid}.",
+        record_id=cid
+    )
+    return jsonify({
+        "success": True,
+        "message": f"Successfully deleted {deleted_orders} order(s) for Customer {cid}.",
+        "deleted_orders_count": deleted_orders
+    })
+
+
 # ---------------------------------------------------------------------------
 # Orders Endpoints
 # ---------------------------------------------------------------------------
@@ -1369,6 +1416,26 @@ def restore_order(oid):
         record_id=oid
     )
     return jsonify({"success": True, "message": "Order restored to active."})
+
+
+@app.route("/api/admin/orders/<oid>", methods=["DELETE"])
+@require_auth(allowed_roles=["admin"])
+def delete_order(oid):
+    """Permanently deletes an order and its items, payments, and custom values."""
+    success, res = delete_order_permanently(oid)
+    if not success:
+        return jsonify({"success": False, "error": res}), 404
+
+    log_activity(
+        g.current_user.get("name"),
+        "ORDER_DELETED",
+        f"Permanently deleted Order {oid} and all associated items and payments.",
+        record_id=oid
+    )
+    return jsonify({
+        "success": True,
+        "message": f"Order {oid} and its associated records permanently deleted."
+    })
 
 
 # ---------------------------------------------------------------------------

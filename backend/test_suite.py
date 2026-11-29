@@ -82,7 +82,14 @@ def run_tests():
     cakes = res.get_json()["data"]
     assert len(cakes) >= 1
     plum_cake = next((c for c in cakes if "Plum" in c["cake_name"]), cakes[0])
-    print(f"✓ [TEST 6] Active cake catalog retrieved ({len(cakes)} varieties available).")
+    w1 = plum_cake["available_weights"][0]
+    w2 = plum_cake["available_weights"][1] if len(plum_cake["available_weights"]) > 1 else plum_cake["available_weights"][0]
+    p1 = float(plum_cake["prices"].get(w1, 250))
+    p2 = float(plum_cake["prices"].get(w2, 350))
+    expected_order_total = 2 * p1 + 1 * p2
+    advance_amount = p1
+    remaining_expected = expected_order_total - advance_amount
+    print(f"✓ [TEST 6] Active cake catalog retrieved ({len(cakes)} varieties available, testing with weights '{w1}' [₹{p1}] and '{w2}' [₹{p2}]).")
 
     res = client.get("/api/custom-fields")
     assert res.status_code == 200
@@ -102,17 +109,17 @@ def run_tests():
         "items": [
             {
                 "cake_id": plum_cake["cake_id"],
-                "weight": "500 g",
+                "weight": w1,
                 "quantity": 2
             },
             {
                 "cake_id": plum_cake["cake_id"],
-                "weight": "1 kg",
+                "weight": w2,
                 "quantity": 1
             }
         ],
         "payment": {
-            "amount": 500.0,
+            "amount": advance_amount,
             "method": "UPI / GPay",
             "reference": "UPI9876543210",
             "notes": "Advance via Google Pay"
@@ -129,10 +136,10 @@ def run_tests():
     assert res.status_code == 200, f"Order creation failed: {res.get_json()}"
     order_res = res.get_json()["data"]
     order_id = order_res["order_id"]
-    assert order_res["total_amount"] == 1000.0 # 2*250 + 1*500 = 1000
-    assert order_res["amount_paid"] == 500.0
-    assert order_res["remaining_amount"] == 500.0
-    assert order_res["payment_status"] == "Partially Paid"
+    assert order_res["total_amount"] == expected_order_total
+    assert order_res["amount_paid"] == advance_amount
+    assert order_res["remaining_amount"] == remaining_expected
+    assert order_res["payment_status"] == ("Partially Paid" if remaining_expected > 0 else "Paid")
     print(f"✓ [TEST 8] Order created atomically across 4 sheets (Order ID: {order_id}, Total: ₹{order_res['total_amount']}, Remaining: ₹{order_res['remaining_amount']}).")
 
     # 8. Member views their orders
@@ -145,13 +152,13 @@ def run_tests():
 
     # 9. Member records additional payment
     res = client.post(f"/api/orders/{order_id}/payments", headers=member_headers, json={
-        "amount": 500.0,
+        "amount": remaining_expected,
         "method": "Cash",
         "notes": "Final balance settlement"
     })
     assert res.status_code == 200
     pay_summary = res.get_json()["data"]["order_summary"]
-    assert pay_summary["total_paid"] == 1000.0
+    assert pay_summary["total_paid"] == expected_order_total
     assert pay_summary["remaining_amount"] == 0.0
     assert pay_summary["payment_status"] == "Paid"
     print(f"✓ [TEST 10] Additional payment recorded and order automatically updated to 'Paid' (Remaining: ₹{pay_summary['remaining_amount']}).")
@@ -222,7 +229,7 @@ def run_tests():
         "items": [
             {
                 "cake_id": plum_cake["cake_id"],
-                "weight": "1 kg",
+                "weight": w1,
                 "quantity": 2
             }
         ],
@@ -231,8 +238,7 @@ def run_tests():
     res = client.put(f"/api/orders/{order_id}", headers=member_headers, json=edit_payload)
     assert res.status_code == 200, f"Order update failed: {res.get_json()}"
     updated_summary = res.get_json()["data"]["order_summary"]
-    # 2 * 500 = 1000 total. Paid was 1000. Remaining: 0
-    assert updated_summary["total_amount"] == 1000.0
+    assert updated_summary["total_amount"] == 2 * p1
     print(f"✓ [TEST 18] Member successfully edited their own order with item recalculation (Order ID: {order_id}).")
 
     # 18. Member Security Isolation: Attempt to edit or view another member's order
@@ -353,7 +359,7 @@ def run_tests():
         "items": [
             {
                 "cake_id": plum_cake["cake_id"],
-                "weight": "1 kg",
+                "weight": w1,
                 "quantity": 2
             }
         ]
@@ -379,13 +385,48 @@ def run_tests():
 
     # IST timestamp format validation
     from services.time_utils import now_ist_str, today_ist_str
-    now_ist = now_ist_str()
     today_ist = today_ist_str()
-    assert ord_details.get("Order Date") == today_ist
-    print("✓ [TEST 28] Delivery Date filtering (Dec 13 vs Dec 20) & IST Timezone validation passed.")
+    created_dt = ord_details.get("Created Date", "")
+    assert created_dt.startswith(today_ist), f"Created Date {created_dt} does not start with IST date {today_ist}"
+    print(f"✓ [TEST 28] Delivery Date filtering (Dec 13 vs Dec 20) & IST Timezone validation passed (Created Date: {created_dt}).")
+
+    # 29. Admin Permanently Delete Order
+    res_del_ord = client.delete(f"/api/admin/orders/{order_id}", headers=admin_headers)
+    assert res_del_ord.status_code == 200, f"Order deletion failed: {res_del_ord.get_json()}"
+    res_check = client.get(f"/api/orders/{order_id}", headers=admin_headers)
+    assert res_check.status_code == 404, "Deleted order was still retrievable!"
+    print(f"✓ [TEST 29] Admin permanently deleted order {order_id} and verified cascade cleanup.")
+
+    # 30. Admin Delete Customer Orders & Delete Customer
+    cust_phone = f"98{uuid.uuid4().int % 100000000:08d}"
+    res_new_ord = client.post("/api/orders", headers=member_headers, json={
+        "customer": {
+            "name": "Delete Test Customer",
+            "phone": cust_phone,
+            "location": "Vellapara Kurish"
+        },
+        "items": [{"cake_id": plum_cake["cake_id"], "weight": w1, "quantity": 1}],
+        "delivery_notes": "Dec 20 (Batch 2)"
+    })
+    assert res_new_ord.status_code == 200
+    temp_oid = res_new_ord.get_json()["data"]["order_id"]
+    temp_cid = res_new_ord.get_json()["data"]["customer_id"]
+
+    # Delete customer orders only
+    res_del_cust_orders = client.delete(f"/api/admin/customers/{temp_cid}/orders", headers=admin_headers)
+    assert res_del_cust_orders.status_code == 200
+    res_check_ord = client.get(f"/api/orders/{temp_oid}", headers=admin_headers)
+    assert res_check_ord.status_code == 404, "Customer order was not deleted!"
+
+    # Now delete the customer profile itself
+    res_del_cust = client.delete(f"/api/admin/customers/{temp_cid}", headers=admin_headers)
+    assert res_del_cust.status_code == 200
+    all_custs = client.get("/api/admin/customers", headers=admin_headers).get_json()["data"]
+    assert not any(c.get("Customer ID") == temp_cid for c in all_custs), "Customer was not removed from Customers list!"
+    print(f"✓ [TEST 30] Admin delete customer orders only and delete customer profile verified.")
 
     print("======================================================================")
-    print("ALL 28 INTEGRATION TESTS PASSED SUCCESSFULLY!")
+    print("ALL 30 INTEGRATION TESTS PASSED SUCCESSFULLY!")
     print("======================================================================")
 
 if __name__ == "__main__":

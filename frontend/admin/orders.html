@@ -379,6 +379,9 @@
                       📁 Archive
                     </button>
                   `}
+                  <button class="btn btn-danger btn-sm" onclick="deleteAdminOrder('${o['Order ID']}')" title="Delete Order">
+                    🗑️ Delete
+                  </button>
                 </div>
               </td>
             </tr>
@@ -536,6 +539,7 @@
           `;
 
           footer.innerHTML = `
+            <button type="button" class="btn btn-danger" onclick="deleteAdminOrder('${orderId}', true)" style="margin-right: auto;">🗑️ Delete Order</button>
             <button class="btn btn-secondary" onclick="closeAdminOrderModal()">Cancel</button>
             <button class="btn btn-primary" onclick="saveAdminOrderUpdates('${orderId}')">Save Changes</button>
           `;
@@ -640,6 +644,29 @@
             }
           } catch (e) {
             UI.showToast("Failed to restore order.", "error");
+          }
+        }
+      );
+    }
+
+    function deleteAdminOrder(orderId, fromModal = false) {
+      UI.confirm(
+        "Permanently Delete Order?",
+        `Are you sure you want to permanently delete Order <strong>${orderId}</strong>?<br><br><span style="color: var(--red-primary); font-weight: 600;">⚠️ Warning:</span> This will permanently remove the order, its cake items, and all associated payment records from Google Sheets. This action cannot be undone.`,
+        async () => {
+          try {
+            const res = await API.delete(`/api/admin/orders/${orderId}`);
+            if (res.success) {
+              UI.showToast(res.message || `Order ${orderId} deleted permanently.`, "success");
+              if (fromModal) {
+                closeAdminOrderModal();
+              }
+              loadAdminOrders();
+            } else {
+              UI.showToast(res.error || "Failed to delete order.", "error");
+            }
+          } catch (e) {
+            UI.showToast("Network error while deleting order.", "error");
           }
         }
       );

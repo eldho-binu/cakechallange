@@ -158,9 +158,11 @@
           <textarea id="modal-cust-notes" class="form-control" rows="2"></textarea>
         </div>
       </div>
-      <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="closeCustomerModal()">Cancel</button>
-        <button class="btn btn-primary" onclick="saveCustomerUpdates()">Save Customer</button>
+      <div class="modal-footer" style="flex-wrap: wrap; gap: 0.5rem;">
+        <button type="button" class="btn btn-danger btn-sm" onclick="deleteCustomerFromModal()" style="margin-right: auto;">🗑️ Delete Customer</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-cust-modal-del-orders" onclick="deleteCustomerOrdersFromModal()" style="display: none; border-color: var(--red-primary); color: var(--red-primary);">🗑️ Delete Orders Only</button>
+        <button class="btn btn-secondary btn-sm" onclick="closeCustomerModal()">Cancel</button>
+        <button class="btn btn-primary btn-sm" onclick="saveCustomerUpdates()">Save Customer</button>
       </div>
     </div>
   </div>
@@ -267,8 +269,11 @@
                   <a href="orders.html?search=${encodeURIComponent(c['Customer Name'])}" class="btn btn-secondary btn-sm" title="View Orders">
                     📦 Orders
                   </a>
-                  <button class="btn btn-secondary btn-sm" onclick="archiveCustomer('${c['Customer ID']}', '${c['Archived Status']}')">
+                  <button class="btn btn-secondary btn-sm" onclick="archiveCustomer('${c['Customer ID']}', '${c['Archived Status']}')" title="Archive / Restore">
                     ${c['Archived Status'] === 'Archived' ? '🔄' : '📁'}
+                  </button>
+                  <button class="btn btn-danger btn-sm" onclick="deleteCustomer('${c['Customer ID']}', '${(c['Customer Name'] || '').replace(/'/g, "\\'")}', ${c.total_orders || 0})" title="Delete Customer">
+                    🗑️ Delete
                   </button>
                 </div>
               </td>
@@ -280,7 +285,10 @@
       }
     }
 
+    let activeCustomer = null;
+
     function openCustomerModal(cust) {
+      activeCustomer = cust;
       document.getElementById("edit-cust-id").value = cust["Customer ID"];
       document.getElementById("modal-cust-name").value = cust["Customer Name"] || "";
       document.getElementById("modal-cust-phone").value = cust["Phone Number"] || "";
@@ -289,11 +297,98 @@
       document.getElementById("modal-cust-address").value = cust["Address"] || "";
       document.getElementById("modal-cust-landmark").value = cust["Landmark"] || "";
       document.getElementById("modal-cust-notes").value = cust["Notes"] || "";
+
+      const delOrdersBtn = document.getElementById("btn-cust-modal-del-orders");
+      if (delOrdersBtn) {
+        if (cust.total_orders && cust.total_orders > 0) {
+          delOrdersBtn.style.display = "inline-block";
+          delOrdersBtn.textContent = `🗑️ Delete Orders (${cust.total_orders})`;
+        } else {
+          delOrdersBtn.style.display = "none";
+        }
+      }
+
       document.getElementById("customer-modal").classList.add("active");
     }
 
     function closeCustomerModal() {
+      activeCustomer = null;
       document.getElementById("customer-modal").classList.remove("active");
+    }
+
+    function deleteCustomerFromModal() {
+      if (!activeCustomer) return;
+      deleteCustomer(
+        activeCustomer["Customer ID"],
+        activeCustomer["Customer Name"] || "Customer",
+        activeCustomer.total_orders || 0,
+        true
+      );
+    }
+
+    function deleteCustomerOrdersFromModal() {
+      if (!activeCustomer) return;
+      deleteCustomerOrdersOnly(
+        activeCustomer["Customer ID"],
+        activeCustomer["Customer Name"] || "Customer",
+        activeCustomer.total_orders || 0,
+        true
+      );
+    }
+
+    function deleteCustomer(cid, name, orderCount, fromModal = false) {
+      const orderNotice = orderCount > 0 
+        ? `<br><br><span style="color: var(--red-primary); font-weight: 600;">⚠️ Notice:</span> This customer has <strong>${orderCount} order(s)</strong>. Deleting this customer will also permanently remove all their associated orders, cake items, and payment transactions from Google Sheets.`
+        : `<br><br><span style="color: var(--red-primary); font-weight: 600;">⚠️ Warning:</span> This will permanently remove the customer record from Google Sheets. This action cannot be undone.`;
+
+      UI.confirm(
+        "Permanently Delete Customer?",
+        `Are you sure you want to permanently delete Customer <strong>${name}</strong> (<code>${cid}</code>)?${orderNotice}`,
+        async () => {
+          try {
+            const res = await API.delete(`/api/admin/customers/${cid}?delete_orders=true`);
+            if (res.success) {
+              UI.showToast(res.message || `Customer ${name} deleted permanently.`, "success");
+              if (fromModal) {
+                closeCustomerModal();
+              }
+              loadCustomers();
+            } else {
+              UI.showToast(res.error || "Failed to delete customer.", "error");
+            }
+          } catch (e) {
+            UI.showToast("Network error while deleting customer.", "error");
+          }
+        }
+      );
+    }
+
+    function deleteCustomerOrdersOnly(cid, name, orderCount, fromModal = false) {
+      if (!orderCount || orderCount === 0) {
+        UI.showToast("This customer has no active orders to delete.", "info");
+        return;
+      }
+
+      UI.confirm(
+        "Delete Customer's Orders Only?",
+        `Are you sure you want to delete <strong>all ${orderCount} order(s)</strong> for Customer <strong>${name}</strong> (<code>${cid}</code>)?<br><br><span style="color: var(--green-darkest); font-weight: 600;">ℹ️ The customer profile itself will be kept intact</span>, but all their orders, cake items, and payments will be permanently removed.`,
+        async () => {
+          try {
+            const res = await API.delete(`/api/admin/customers/${cid}/orders`);
+            if (res.success) {
+              UI.showToast(res.message || `Orders for ${name} deleted successfully.`, "success");
+              if (fromModal) {
+                closeCustomerModal();
+              }
+              loadCustomers();
+            } else {
+              UI.showToast(res.error || "Failed to delete customer orders.", "error");
+            }
+          } catch (e) {
+            UI.showToast("Network error while deleting customer orders.", "error");
+          }
+        }
+      );
     }
 
     async function saveCustomerUpdates() {

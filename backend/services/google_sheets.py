@@ -380,7 +380,8 @@ class GoogleSheetsService:
         def fetch():
             return self.service.spreadsheets().values().get(
                 spreadsheetId=self.spreadsheet_id,
-                range=f"'{sheet_name}'!A:Z"
+                range=f"'{sheet_name}'!A:Z",
+                valueRenderOption="FORMATTED_VALUE"
             ).execute()
 
         try:
@@ -392,12 +393,16 @@ class GoogleSheetsService:
 
             headers = [str(h).strip() for h in values[0]]
             records = []
+            from .time_utils import serial_to_date_str
             for row in values[1:]:
                 if not any(row):
                     continue
                 rec = {}
                 for idx, h in enumerate(headers):
-                    rec[h] = row[idx] if idx < len(row) else ""
+                    val = row[idx] if idx < len(row) else ""
+                    if "Date" in h and val:
+                        val = serial_to_date_str(val)
+                    rec[h] = val
                 records.append(rec)
             self._cache[sheet_name] = (now, records)
             return records
@@ -582,7 +587,8 @@ class GoogleSheetsService:
             def fetch_all():
                 return self.service.spreadsheets().values().get(
                     spreadsheetId=self.spreadsheet_id,
-                    range=f"'{sheet_name}'!A:Z"
+                    range=f"'{sheet_name}'!A:Z",
+                    valueRenderOption="FORMATTED_VALUE"
                 ).execute()
 
             res = self._retry_api_call(fetch_all)
@@ -608,6 +614,82 @@ class GoogleSheetsService:
                     preserved.append([str(item.get(h, "")) for h in sheet_headers])
                 else:
                     preserved.append([str(v) for v in item])
+
+            def clear_call():
+                return self.service.spreadsheets().values().clear(
+                    spreadsheetId=self.spreadsheet_id,
+                    range=f"'{sheet_name}'!A:Z"
+                ).execute()
+
+            def write_call():
+                return self.service.spreadsheets().values().update(
+                    spreadsheetId=self.spreadsheet_id,
+                    range=f"'{sheet_name}'!A1",
+                    valueInputOption="USER_ENTERED",
+                    body={"values": preserved}
+                ).execute()
+
+            self._retry_api_call(clear_call)
+            self._retry_api_call(write_call)
+            return True
+
+    def delete_rows_by_column(self, sheet_name, col_name, col_vals):
+        """
+        Permanently removes all rows in sheet_name where col_name matches col_vals.
+        col_vals can be a single scalar (str/int) or an iterable (list/set).
+        Preserves headers and all other non-matching rows.
+        """
+        if not isinstance(col_vals, (list, tuple, set)):
+            target_vals = {str(col_vals).strip()}
+        else:
+            target_vals = {str(v).strip() for v in col_vals}
+
+        if not target_vals:
+            return True
+
+        with self._lock:
+            self._cache.pop(sheet_name, None)
+            headers = SHEET_SCHEMAS.get(sheet_name, [])
+
+            if not self.service or not self._initialized:
+                rows = self._local_storage.get(sheet_name, [headers])
+                if not rows:
+                    rows = [headers]
+                col_headers = [str(h).strip() for h in rows[0]]
+                if col_name not in col_headers:
+                    return False
+                c_idx = col_headers.index(col_name)
+                preserved = [rows[0]]
+                for r in rows[1:]:
+                    if len(r) <= c_idx or str(r[c_idx]).strip() not in target_vals:
+                        preserved.append(r)
+                self._local_storage[sheet_name] = preserved
+                return True
+
+            def fetch_all():
+                return self.service.spreadsheets().values().get(
+                    spreadsheetId=self.spreadsheet_id,
+                    range=f"'{sheet_name}'!A:Z",
+                    valueRenderOption="FORMATTED_VALUE"
+                ).execute()
+
+            res = self._retry_api_call(fetch_all)
+            values = res.get("values", [])
+            if not values:
+                sheet_headers = headers
+                values = [headers]
+            else:
+                sheet_headers = [str(h).strip() for h in values[0]]
+
+            if col_name not in sheet_headers:
+                logger.error(f"Column {col_name} not found in {sheet_name}")
+                return False
+
+            c_idx = sheet_headers.index(col_name)
+            preserved = [values[0]]
+            for r in values[1:]:
+                if len(r) <= c_idx or str(r[c_idx]).strip() not in target_vals:
+                    preserved.append(r)
 
             def clear_call():
                 return self.service.spreadsheets().values().clear(

@@ -498,3 +498,67 @@ def update_order_full(order_id, user_role, user_id, user_name, customer_data=Non
         "order_id": order_id,
         "order_summary": summary
     }, None
+
+
+def delete_order_permanently(order_id):
+    """
+    Permanently deletes an order and its cascaded items, payments, and custom field values.
+    """
+    order = sheets_service.find_record("Orders", "Order ID", order_id)
+    if not order:
+        return False, "Order not found."
+
+    sheets_service.delete_rows_by_column("Orders", "Order ID", order_id)
+    sheets_service.delete_rows_by_column("Order_Items", "Order ID", order_id)
+    sheets_service.delete_rows_by_column("Payments", "Order ID", order_id)
+    sheets_service.delete_rows_by_column("Custom_Field_Values", "Order ID", order_id)
+
+    return True, order
+
+
+def delete_customer_permanently(customer_id, delete_orders=True):
+    """
+    Permanently deletes a customer. If delete_orders is True, also deletes all orders
+    and payments belonging to this customer.
+    """
+    customer = sheets_service.find_record("Customers", "Customer ID", customer_id)
+    if not customer:
+        return False, "Customer not found."
+
+    deleted_orders_count = 0
+    if delete_orders:
+        all_orders = sheets_service.get_all_records("Orders")
+        cust_order_ids = [o.get("Order ID") for o in all_orders if str(o.get("Customer ID", "")).strip() == str(customer_id).strip()]
+        if cust_order_ids:
+            sheets_service.delete_rows_by_column("Orders", "Order ID", cust_order_ids)
+            sheets_service.delete_rows_by_column("Order_Items", "Order ID", cust_order_ids)
+            sheets_service.delete_rows_by_column("Payments", "Order ID", cust_order_ids)
+            sheets_service.delete_rows_by_column("Custom_Field_Values", "Order ID", cust_order_ids)
+            deleted_orders_count = len(cust_order_ids)
+
+    sheets_service.delete_rows_by_column("Customers", "Customer ID", customer_id)
+    return True, {
+        "customer": customer,
+        "deleted_orders_count": deleted_orders_count
+    }
+
+
+def delete_customer_orders_only(customer_id):
+    """
+    Permanently deletes all orders, items, and payments for a customer while keeping their profile.
+    """
+    customer = sheets_service.find_record("Customers", "Customer ID", customer_id)
+    if not customer:
+        return False, "Customer not found."
+
+    all_orders = sheets_service.get_all_records("Orders")
+    cust_order_ids = [o.get("Order ID") for o in all_orders if str(o.get("Customer ID", "")).strip() == str(customer_id).strip()]
+    if not cust_order_ids:
+        return True, {"deleted_orders_count": 0}
+
+    sheets_service.delete_rows_by_column("Orders", "Order ID", cust_order_ids)
+    sheets_service.delete_rows_by_column("Order_Items", "Order ID", cust_order_ids)
+    sheets_service.delete_rows_by_column("Payments", "Order ID", cust_order_ids)
+    sheets_service.delete_rows_by_column("Custom_Field_Values", "Order ID", cust_order_ids)
+
+    return True, {"deleted_orders_count": len(cust_order_ids)}

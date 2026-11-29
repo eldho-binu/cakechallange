@@ -27,3 +27,24 @@ def today_ist_str():
 def time_ist_str():
     """Returns current time in IST formatted as HH:MM:SS."""
     return now_ist().strftime("%H:%M:%S")
+
+
+def serial_to_date_str(val):
+    """
+    Converts Google Sheets / Excel serial date numbers (e.g. 46355 or 46355.92)
+    to standard IST date/datetime string YYYY-MM-DD or YYYY-MM-DD HH:MM:SS.
+    Leaves other strings unchanged.
+    """
+    if not val:
+        return ""
+    s_val = str(val).strip()
+    try:
+        f = float(s_val)
+        if 35000 <= f <= 65000:  # Valid date range (approx 1995 - 2077)
+            dt = datetime(1899, 12, 30) + timedelta(days=f)
+            if "." in s_val:
+                return dt.strftime("%Y-%m-%d %H:%M:%S")
+            return dt.strftime("%Y-%m-%d")
+    except (ValueError, TypeError, OverflowError):
+        pass
+    return s_val

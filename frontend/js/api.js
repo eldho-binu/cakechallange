@@ -75,8 +75,12 @@ const API = {
     });
   },
 
-  delete(endpoint) {
-    return this.request(endpoint, { method: "DELETE" });
+  delete(endpoint, data = null) {
+    const opts = { method: "DELETE" };
+    if (data) {
+      opts.body = JSON.stringify(data);
+    }
+    return this.request(endpoint, opts);
   },
 
   getDownloadUrl(endpoint) {
